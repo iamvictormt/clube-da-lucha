@@ -12,9 +12,12 @@ function createClient(url: string) {
 
 const url = process.env.DATABASE_URL!;
 
-// Em desenvolvimento o cliente fica guardado entre recargas. Se a DATABASE_URL mudar no .env,
-// criamos um novo para não continuar falando com o banco antigo.
-if (globalForPrisma.prisma && globalForPrisma.prismaUrl !== url) {
+// Em desenvolvimento o cliente fica guardado entre recargas. Criamos um novo se a DATABASE_URL mudar
+// no .env (senão continua no banco antigo) ou se o Prisma Client foi regerado (prisma generate após
+// uma migration): o antigo não conhece as colunas novas.
+const stale =
+  globalForPrisma.prisma && (globalForPrisma.prismaUrl !== url || !(globalForPrisma.prisma instanceof PrismaClient));
+if (stale && globalForPrisma.prisma) {
   void globalForPrisma.prisma.$disconnect();
   globalForPrisma.prisma = undefined;
 }

@@ -116,7 +116,8 @@ body {
 /* Tela inicial (slides) */
 @keyframes intro-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes intro-float { 0%, 100% { transform: rotate(-4deg) scale(1); } 50% { transform: rotate(4deg) scale(1.04); } }
-@keyframes intro-scan { 0%, 100% { top: 0; } 50% { top: calc(100% - 4px); } }
+/* Só transform (roda na GPU): animar `top` recalculava o layout da página a cada quadro. */
+@keyframes intro-scan { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(100% - 4px)); } }
 @keyframes intro-pop { 0%, 55% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes intro-in { from { opacity: 0.001; transform: translateY(14px); } }
 .intro-in { animation: intro-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -126,4 +127,24 @@ body {
 .intro-pop { animation: intro-pop 2.4s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .intro-float, .intro-scan, .intro-pop, .intro-in { animation: none; }
+}
+
+/* Janela de confirmação (components/confirm-dialog.tsx) */
+.confirm-dialog {
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  padding: 0;
+  border: 0;
+  border-radius: 1.5rem;
+  background: var(--color-card);
+  color: var(--color-forest);
+  box-shadow: 0 24px 64px rgb(31 61 43 / 0.28);
+}
+.confirm-dialog::backdrop { background: rgb(31 61 43 / 0.5); }
+.confirm-dialog[open] { animation: confirm-in 160ms ease-out; }
+@keyframes confirm-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confirm-dialog[open] { animation: none; }
 }

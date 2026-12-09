@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { cancelRedemption } from "@/app/actions/points";
 import { Qr } from "@/components/qr";
 import { RedemptionTag } from "@/components/points-ui";
+import { RewardPhoto } from "@/components/brand";
+import { uploadUrl } from "@/lib/uploads";
 import { requireCustomer } from "@/lib/dal";
 import { db } from "@/lib/db";
 import { formatDateTime, formatPoints } from "@/lib/format";
@@ -34,9 +36,7 @@ async function Ticket({ params }: { params: PageProps<"/app/pontos/resgates/[id]
     <div className="mt-5">
       <div className="card overflow-hidden p-0 text-center">
         <div className={`px-6 py-5 ${pending ? "bg-wine text-white" : "bg-line"}`}>
-          <p className="text-5xl" aria-hidden="true">
-            {r.reward.emoji}
-          </p>
+          <RewardPhoto src={uploadUrl(r.reward.image)} name={r.reward.name} size={88} className="shadow-[var(--shadow-soft)] ring-4 ring-white/70" />
           <h1 className="mt-2 text-2xl font-black">{r.reward.name}</h1>
           <p className="text-sm opacity-80">{formatPoints(r.pointsSpent)} pontos</p>
         </div>

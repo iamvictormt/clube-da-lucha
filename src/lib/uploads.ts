@@ -9,17 +9,18 @@ import path from "node:path";
  *   {CLOUDINARY_FOLDER}/insignias  imagem da insígnia de cada peça
  *   {CLOUDINARY_FOLDER}/colecoes   ícone de cada coleção
  *   {CLOUDINARY_FOLDER}/conquistas ícone de cada conquista
+ *   {CLOUDINARY_FOLDER}/premios    foto de cada prêmio da loja de pontos
  * Sem as chaves do Cloudinary no .env (desenvolvimento), grava em storage/uploads/<pasta>.
  *
  * No banco fica só o identificador: o public_id do Cloudinary ("clube-da-lucha/perfis/<uuid>")
  * ou o caminho local ("perfis/<uuid>.jpg", com extensão).
  */
-export const UPLOAD_FOLDERS = { profile: "perfis", badge: "insignias", collection: "colecoes", achievement: "conquistas" } as const;
+export const UPLOAD_FOLDERS = { profile: "perfis", badge: "insignias", collection: "colecoes", achievement: "conquistas", reward: "premios" } as const;
 export type UploadKind = keyof typeof UPLOAD_FOLDERS;
 
 export const UPLOAD_DIR = path.join(process.cwd(), "storage", "uploads");
 const MAX_BYTES = 2 * 1024 * 1024;
-const LOCAL_RE = /^(perfis|insignias|colecoes|conquistas)\/[\w-]+\.(jpg|png|webp)$/;
+const LOCAL_RE = /^(perfis|insignias|colecoes|conquistas|premios)\/[\w-]+\.(jpg|png|webp)$/;
 
 const SIGNATURES: { ext: string; mime: string; test: (b: Uint8Array) => boolean }[] = [
   { ext: "jpg", mime: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
@@ -106,7 +107,9 @@ export function uploadUrl(name: string | null | undefined) {
   const cloud = process.env.CLOUDINARY_CLOUD_NAME;
   if (!cloud) return null;
   const isIcon = [UPLOAD_FOLDERS.badge, UPLOAD_FOLDERS.collection, UPLOAD_FOLDERS.achievement].some((f) => name.includes(`/${f}/`));
-  const t = isIcon ? "c_fit,w_256,h_256" : "c_fill,g_face,w_256,h_256";
+  // Ícones aparecem inteiros; foto de prêmio é recortada para encher o quadrado; perfil, no rosto.
+  const isReward = name.includes(`/${UPLOAD_FOLDERS.reward}/`);
+  const t = isIcon ? "c_fit,w_256,h_256" : isReward ? "c_fill,g_auto,w_256,h_256" : "c_fill,g_face,w_256,h_256";
   return `https://res.cloudinary.com/${cloud}/image/upload/${t},f_auto,q_auto/${name}`;
 }
 

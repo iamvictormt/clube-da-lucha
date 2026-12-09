@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useActionState, useState } from "react";
 import {
   createPreMemberAction,
@@ -266,16 +267,29 @@ function Done({
         >
           Novo lançamento
         </button>
-        <form action={undoIt}>
-          <input type="hidden" name="txId" value={done.txId} />
-          <button
-            type="submit"
-            disabled={undoing}
-            className="btn btn-outline btn-sm w-full"
-          >
-            {undoing ? "Desfazendo…" : "Lancei errado, desfazer"}
-          </button>
-        </form>
+        <ConfirmDialog
+          title="Desfazer este lançamento?"
+          description={
+            <>
+              Os <strong className="text-forest">{formatPoints(done.points)} pontos</strong> saem do saldo de{" "}
+              <strong className="text-forest">{done.name}</strong>. Se o valor estava errado, lance de novo depois.
+            </>
+          }
+          confirmLabel="Sim, desfazer"
+          action={undoIt}
+          fields={{ txId: done.txId }}
+          pending={undoing}
+          trigger={(open) => (
+            <button
+              type="button"
+              onClick={open}
+              disabled={undoing}
+              className="btn btn-outline btn-sm w-full"
+            >
+              {undoing ? "Desfazendo…" : "Lancei errado, desfazer"}
+            </button>
+          )}
+        />
         <p className="text-xs text-muted">
           Dá para desfazer em até {undoMinutes} minutos. Depois, só o gerente.
         </p>

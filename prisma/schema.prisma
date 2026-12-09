@@ -291,7 +291,7 @@ model Reward {
   description String
   category    String
   pointsCost  Int
-  emoji       String   @default("🌮")
+  image       String? // foto do prêmio (upload em premios/)
   active      Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
@@ -326,4 +326,11 @@ model Redemption {
   transactions PointTransaction[]
 
   @@index([customerId, createdAt])
+}
+
+/// Regras do clube que o admin ajusta. Uma linha só, id "club".
+model ClubSettings {
+  id            String   @id @default("club")
+  pointsPerReal Int      @default(1) // pontos ganhos a cada R$ 1,00 de compra
+  updatedAt     DateTime @updatedAt
 }

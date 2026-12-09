@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { isValidCpf, maskCpf, onlyDigits } from "./format";
+import { getPointsPerReal } from "./club-settings";
 import { pointsForAmount } from "./rules";
 import { SELLER_UNDO_MINUTES } from "./store";
 import { uploadUrl } from "./uploads";
@@ -44,7 +45,7 @@ export function parseAmount(raw: string) {
 }
 
 export async function creditPurchase(input: { kind: Holder["kind"]; holderId: string; amountCents: number; storeId: string; storeUserId: string }) {
-  const points = pointsForAmount(input.amountCents);
+  const points = pointsForAmount(input.amountCents, await getPointsPerReal());
   if (points <= 0) return { error: "Essa compra não chega a 1 ponto." } as const;
   const base = { storeId: input.storeId, storeUserId: input.storeUserId, type: "EARN" as const, points, amountCents: input.amountCents, description: "Compra na loja" };
   if (input.kind === "customer") {
@@ -72,7 +73,7 @@ export async function validateRewardCode(input: { code: string; storeId: string;
     data: { status: "USED", usedAt: new Date(), storeId: input.storeId, validatedById: input.storeUserId },
   });
   if (!count) return { error: "Esse código acabou de ser usado." } as const;
-  return { ok: true, id: r.id, reward: `${r.reward.emoji} ${r.reward.name}`, nickname: r.customer.nickname } as const;
+  return { ok: true, id: r.id, reward: r.reward.name, nickname: r.customer.nickname } as const;
 }
 
 /** Quem pode desfazer: vendedor (o próprio, até 15 min), gerente (qualquer um da loja) ou admin. */

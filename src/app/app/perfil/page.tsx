@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LogoutButton } from "@/components/confirm-dialog";
 import Link from "next/link";
 import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
@@ -89,11 +90,7 @@ async function Profile() {
         </form>
       </section>
 
-      <form action={logout}>
-        <button type="submit" className="btn btn-outline w-full">
-          Sair
-        </button>
-      </form>
+      <LogoutButton action={logout} className="btn btn-outline w-full" description="Seus pontos e sua coleção ficam guardados. Para voltar, entre de novo." />
 
       <section className="pb-4 text-sm">
         <details>

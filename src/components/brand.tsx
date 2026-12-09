@@ -41,6 +41,25 @@ export function Progress({ value, total, label }: { value: number; total: number
 }
 
 /** Ícone da peça: a própria imagem enviada pelo admin, sem fundo. Peça que falta aparece apagada. */
+/** Foto do prêmio da loja de pontos: quadrado arredondado, a foto enche o espaço. */
+export function RewardPhoto({ src, name, size = 56, className = "" }: { src?: string | null; name: string; size?: number; className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-2xl bg-cream ${className}`}
+      style={{ width: size, height: size }}
+    >
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+      ) : (
+        <Mask className="size-[58%] opacity-25" />
+      )}
+    </span>
+  );
+}
+
 export function ItemIcon({ src, name, owned = true, size = 56 }: { src?: string | null; name: string; owned?: boolean; size?: number }) {
   return (
     <span

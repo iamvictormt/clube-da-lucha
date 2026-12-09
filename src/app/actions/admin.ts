@@ -45,7 +45,7 @@ export async function createCollection(_: AdminState, f: FormData): Promise<Admi
     data: { name, slug, description: str(f, "description"), image: image.name, sortOrder: (max._max.sortOrder ?? 0) + 1 },
   });
   await audit(admin.id, "criou coleção", "collection", c.id, { name });
-  revalidatePath("/admin/pecas");
+  revalidatePath("/admin/pecas", "layout");
   return { ok: `Coleção ${name} criada.` };
 }
 
@@ -65,7 +65,7 @@ export async function updateCollection(_: AdminState, f: FormData): Promise<Admi
   }
   const data = { name, description: str(f, "description"), active: f.get("active") === "on", image };
   await db.collection.update({ where: { id }, data });
-  revalidatePath("/admin/pecas");
+  revalidatePath("/admin/pecas", "layout");
   revalidatePath("/");
   return { ok: "Coleção salva." };
 }
@@ -90,7 +90,7 @@ export async function createItem(_: AdminState, f: FormData): Promise<AdminState
     },
   });
   await audit(admin.id, "criou peça", "item", item.id, { name, code: item.code });
-  revalidatePath("/admin/pecas");
+  revalidatePath("/admin/pecas", "layout");
   return { ok: `“${name}” criada. O QR já está disponível para download.` };
 }
 
@@ -110,8 +110,46 @@ export async function updateItem(_: AdminState, f: FormData): Promise<AdminState
   }
   const data = { name, active: f.get("active") === "on", badgeImage };
   await db.item.update({ where: { id }, data });
-  revalidatePath("/admin/pecas");
+  revalidatePath("/admin/pecas", "layout");
   return { ok: "Peça salva." };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Excluir só vale para o que ainda não tem histórico. Com histórico (peça registrada por alguém,
+ * conquista liberada, venda…), a saída é desativar: assim ninguém perde coleção nem pontos.
+ */
+export async function deleteCollection(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const c = await db.collection.findUnique({ where: { id }, include: { items: { select: { id: true, badgeImage: true } } } });
+  if (!c) return { error: "Essa coleção não existe mais." };
+  const registrations = await db.itemRegistration.count({ where: { item: { collectionId: id } } });
+  if (registrations > 0) {
+    return { error: `Não dá para excluir: as peças dela já têm ${plural(registrations, "registro", "registros")} de clientes. Desative a coleção.` };
+  }
+  await db.$transaction([db.item.deleteMany({ where: { collectionId: id } }), db.collection.delete({ where: { id } })]);
+  await Promise.all([removeUpload(c.image), ...c.items.map((i) => removeUpload(i.badgeImage))]);
+  await audit(admin.id, "excluiu coleção", "collection", id, { name: c.name, pecas: c.items.length });
+  revalidatePath("/admin/pecas", "layout");
+  revalidatePath("/admin/conquistas");
+  revalidatePath("/");
+  return { ok: "Coleção excluída." };
+}
+
+export async function deleteItem(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const item = await db.item.findUnique({ where: { id }, include: { _count: { select: { registrations: true } } } });
+  if (!item) return { error: "Essa peça não existe mais." };
+  const n = item._count.registrations;
+  if (n > 0) return { error: `Não dá para excluir: ${plural(n, "cliente já registrou", "clientes já registraram")} esta peça. Desative-a.` };
+  await db.item.delete({ where: { id } });
+  await removeUpload(item.badgeImage);
+  await audit(admin.id, "excluiu peça", "item", id, { name: item.name, code: item.code });
+  revalidatePath("/admin/pecas", "layout");
+  return { ok: "Peça excluída. O QR dela deixa de valer." };
 }
 
 // ───────────── Conquistas (ADMIN) ─────────────
@@ -146,6 +184,92 @@ export async function saveAchievement(_: AdminState, f: FormData): Promise<Admin
   if (!id) await audit(admin.id, "criou conquista", "achievement", saved.id, { name: data.name });
   revalidatePath("/admin/conquistas");
   return { ok: "Conquista salva." };
+}
+
+export async function deleteAchievement(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const a = await db.achievement.findUnique({ where: { id }, include: { _count: { select: { claims: true } } } });
+  if (!a) return { error: "Essa conquista não existe mais." };
+  const n = a._count.claims;
+  if (n > 0) return { error: `Não dá para excluir: ${plural(n, "cliente já liberou", "clientes já liberaram")} esta conquista. Desative-a.` };
+  await db.achievement.delete({ where: { id } });
+  await removeUpload(a.badgeImage);
+  await audit(admin.id, "excluiu conquista", "achievement", id, { name: a.name });
+  revalidatePath("/admin/conquistas");
+  revalidatePath("/");
+  return { ok: "Conquista excluída." };
+}
+
+// ───────────── Regras de pontos (ADMIN) ─────────────
+
+export async function saveClubSettings(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const parsed = z.coerce
+    .number({ message: "Escreva quantos pontos vale R$ 1." })
+    .int("Use um número inteiro de pontos.")
+    .min(1, "R$ 1 precisa valer pelo menos 1 ponto.")
+    .max(1000, "No máximo 1.000 pontos por real.")
+    .safeParse(str(f, "pointsPerReal"));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const pointsPerReal = parsed.data;
+  const before = await db.clubSettings.findUnique({ where: { id: "club" } });
+  if ((before?.pointsPerReal ?? 1) === pointsPerReal) return { ok: "Nada mudou." };
+  await db.clubSettings.upsert({ where: { id: "club" }, create: { id: "club", pointsPerReal }, update: { pointsPerReal } });
+  await audit(admin.id, "alterou pontos por real", "clubSettings", "club", { de: before?.pointsPerReal ?? 1, para: pointsPerReal });
+  revalidatePath("/admin/pontos");
+  revalidatePath("/app/pontos");
+  revalidatePath("/loja");
+  return { ok: `Salvo. A partir de agora, R$ 1 = ${pointsPerReal} ${pointsPerReal === 1 ? "ponto" : "pontos"}.` };
+}
+
+// ───────────── Prêmios da loja de pontos (ADMIN) ─────────────
+
+export async function saveReward(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const parsed = z
+    .object({
+      name: z.string().trim().min(2, "Dê um nome ao prêmio."),
+      description: z.string().trim(),
+      category: z.string().trim().min(2, "Escreva a categoria (ex.: Bebidas)."),
+      pointsCost: z.coerce.number().int("Pontos: só número inteiro.").min(1, "Quantos pontos custa? Pelo menos 1."),
+    })
+    .safeParse({ name: str(f, "name"), description: str(f, "description"), category: str(f, "category"), pointsCost: str(f, "pointsCost") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const current = id ? await db.reward.findUnique({ where: { id }, select: { image: true } }) : null;
+  if (id && !current) return { error: "Esse prêmio não existe mais." };
+  const image = await saveImage(f.get("image") as File | null, "reward");
+  if (image && !image.ok) return { error: image.error };
+  if (!id && !image) return { error: "Envie a foto do prêmio (é ela que aparece no app)." };
+  const data = { ...parsed.data, active: id ? f.get("active") === "on" : true, ...(image?.ok ? { image: image.name } : {}) };
+  if (id) {
+    await db.reward.update({ where: { id }, data });
+    // Foto trocada: apaga a antiga só depois de salvar a nova.
+    if (image?.ok && current?.image) await removeUpload(current.image);
+  } else {
+    const max = await db.reward.aggregate({ _max: { sortOrder: true } });
+    const r = await db.reward.create({ data: { ...data, sortOrder: (max._max.sortOrder ?? 0) + 1 } });
+    await audit(admin.id, "criou prêmio", "reward", r.id, { name: r.name, pontos: r.pointsCost });
+  }
+  revalidatePath("/admin/premios");
+  revalidatePath("/app/pontos");
+  return { ok: id ? "Prêmio salvo." : `${data.name} criado.` };
+}
+
+export async function deleteReward(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const r = await db.reward.findUnique({ where: { id }, include: { _count: { select: { redemptions: true } } } });
+  if (!r) return { error: "Esse prêmio não existe mais." };
+  const n = r._count.redemptions;
+  if (n > 0) return { error: `Não dá para excluir: já ${n === 1 ? "foi resgatado 1 vez" : `foi resgatado ${n} vezes`}. Desative o prêmio.` };
+  await db.reward.delete({ where: { id } });
+  await removeUpload(r.image);
+  await audit(admin.id, "excluiu prêmio", "reward", id, { name: r.name });
+  revalidatePath("/admin/premios");
+  revalidatePath("/app/pontos");
+  return { ok: "Prêmio excluído." };
 }
 
 // ───────────── Recompensas (MODERADOR) ─────────────
@@ -208,8 +332,10 @@ export async function moderateMember(f: FormData) {
 
 // ───────────── Campanhas (ADMIN) ─────────────
 
+/** Cria (sem id) ou altera (com id) uma campanha. */
 export async function createSeason(_: AdminState, f: FormData): Promise<AdminState> {
   const admin = await requireAdmin();
+  const id = str(f, "id");
   const parsed = z
     .object({ name: z.string().trim().min(2), startsAt: z.iso.date(), endsAt: z.iso.date() })
     .safeParse({ name: str(f, "name"), startsAt: str(f, "startsAt"), endsAt: str(f, "endsAt") });
@@ -217,12 +343,32 @@ export async function createSeason(_: AdminState, f: FormData): Promise<AdminSta
   const startsAt = new Date(`${parsed.data.startsAt}T00:00:00-03:00`);
   const endsAt = new Date(`${parsed.data.endsAt}T00:00:00-03:00`);
   if (endsAt <= startsAt) return { error: "O fim precisa ser depois do início." };
-  const overlap = await db.season.findFirst({ where: { startsAt: { lt: endsAt }, endsAt: { gt: startsAt } } });
+  const overlap = await db.season.findFirst({
+    where: { startsAt: { lt: endsAt }, endsAt: { gt: startsAt }, ...(id ? { id: { not: id } } : {}) },
+  });
   if (overlap) return { error: `As datas batem com a ${overlap.name}.` };
-  const s = await db.season.create({ data: { name: parsed.data.name, startsAt, endsAt } });
-  await audit(admin.id, "criou campanha", "season", s.id, parsed.data);
+  if (id) {
+    if (!(await db.season.findUnique({ where: { id } }))) return { error: "Essa campanha não existe mais." };
+    await db.season.update({ where: { id }, data: { name: parsed.data.name, startsAt, endsAt } });
+    await audit(admin.id, "alterou campanha", "season", id, parsed.data);
+  } else {
+    const s = await db.season.create({ data: { name: parsed.data.name, startsAt, endsAt } });
+    await audit(admin.id, "criou campanha", "season", s.id, parsed.data);
+  }
   revalidatePath("/admin/campanhas");
-  return { ok: "Campanha criada." };
+  return { ok: id ? "Campanha salva." : "Campanha criada." };
+}
+
+/** Campanha é só um período de datas: excluir não apaga registro de ninguém, só some o ranking dela. */
+export async function deleteSeason(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const s = await db.season.findUnique({ where: { id } });
+  if (!s) return { error: "Essa campanha não existe mais." };
+  await db.season.delete({ where: { id } });
+  await audit(admin.id, "excluiu campanha", "season", id, { name: s.name });
+  revalidatePath("/admin/campanhas");
+  return { ok: "Campanha excluída." };
 }
 
 // ───────────── Equipe (ADMIN) ─────────────
@@ -245,6 +391,46 @@ export async function createAdminUser(_: AdminState, f: FormData): Promise<Admin
   await audit(admin.id, "adicionou à equipe", "admin", u.id, { email: u.email, role: u.role });
   revalidatePath("/admin/equipe");
   return { ok: `${u.name} adicionado. Passe a senha pessoalmente.` };
+}
+
+export async function updateAdminUser(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  const u = await db.adminUser.findUnique({ where: { id } });
+  if (!u) return { error: "Essa pessoa não está mais na equipe." };
+  const parsed = z
+    .object({ name: z.string().trim().min(2), email: z.email().trim().toLowerCase(), role: z.enum(["ADMIN", "MODERATOR"]) })
+    .safeParse({ name: str(f, "name"), email: str(f, "email"), role: str(f, "role") });
+  if (!parsed.success) return { error: "Preencha nome, e-mail e papel." };
+  // Você não tira o próprio acesso de administrador (senão ninguém mais administra o painel).
+  if (id === admin.id && parsed.data.role !== "ADMIN") return { error: "Você não pode tirar o seu próprio papel de administrador." };
+  const other = await db.adminUser.findUnique({ where: { email: parsed.data.email } });
+  if (other && other.id !== id) return { error: "Esse e-mail já está com outra pessoa da equipe." };
+  const password = String(f.get("password") ?? "");
+  if (password && password.length < 10) return { error: "A nova senha precisa ter pelo menos 10 caracteres." };
+  await db.adminUser.update({
+    where: { id },
+    data: { ...parsed.data, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}) },
+  });
+  await audit(admin.id, password ? "alterou dados e senha da equipe" : "alterou dados da equipe", "admin", id, { email: parsed.data.email, role: parsed.data.role });
+  revalidatePath("/admin/equipe");
+  return { ok: password ? "Dados e senha salvos. Passe a senha nova pessoalmente." : "Dados salvos." };
+}
+
+/** Só quem nunca fez nada no painel: quem já tem ações registradas fica no histórico e é desativado. */
+export async function deleteAdminUser(_: AdminState, f: FormData): Promise<AdminState> {
+  const admin = await requireAdmin();
+  const id = str(f, "id");
+  if (id === admin.id) return { error: "Você não pode excluir a si mesmo." };
+  const u = await db.adminUser.findUnique({ where: { id }, include: { _count: { select: { logs: true, approvedClaims: true } } } });
+  if (!u) return { error: "Essa pessoa não está mais na equipe." };
+  if (u._count.logs + u._count.approvedClaims > 0) {
+    return { error: "Não dá para excluir: essa pessoa já fez ações no painel, que ficam no registro. Desative o acesso." };
+  }
+  await db.adminUser.delete({ where: { id } });
+  await audit(admin.id, "excluiu da equipe", "admin", id, { email: u.email });
+  revalidatePath("/admin/equipe");
+  return { ok: "Excluído da equipe." };
 }
 
 export async function toggleAdminUser(f: FormData) {

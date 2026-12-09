@@ -41,10 +41,16 @@ export function usernameMask(v: string) {
     .slice(0, 30);
 }
 
+/** Número inteiro positivo: só dígitos, sem zero à esquerda (até 7 dígitos). */
+export function integerMask(v: string) {
+  return digits(v, 7).replace(/^0+(?=\d)/, "");
+}
+
 export const MASKS = {
   cpf: cpfMask,
   phone: phoneMask,
   code: codeMask,
   username: usernameMask,
+  integer: integerMask,
 } as const;
 export type MaskName = keyof typeof MASKS;

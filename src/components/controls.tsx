@@ -4,7 +4,7 @@
  * Controles de formulário do sistema (no lugar dos nativos do navegador).
  * Todos enviam o valor por um <input> de verdade, então funcionam em qualquer <form>.
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { isValidCpf } from "@/lib/format";
 import { MASKS, type MaskName } from "@/lib/masks";
 
@@ -71,13 +71,16 @@ function useFormReset(
   reset: () => void,
 ) {
   const cb = useRef(reset);
-  useEffect(() => {
+  // Atualiza logo após cada render (antes de qualquer timer), para o reset usar o valor atual.
+  useLayoutEffect(() => {
     cb.current = reset;
   });
   useEffect(() => {
     const form = ref.current?.closest("form");
     if (!form) return;
-    const on = () => cb.current();
+    // O evento "reset" vem antes de o navegador restaurar os campos: espera ele terminar,
+    // senão o valor antigo guardado no HTML escreve por cima do nosso.
+    const on = () => setTimeout(() => cb.current(), 0);
     form.addEventListener("reset", on);
     return () => form.removeEventListener("reset", on);
   }, [ref]);
@@ -709,7 +712,7 @@ export function ImageInput({
   );
 }
 
-// ───────────── Campo com máscara (CPF, celular, código, usuário) ─────────────
+// ───────────── Campo com máscara (CPF, celular, código, usuário, inteiro) ─────────────
 
 const MASK_INPUT: Record<
   MaskName,
@@ -738,6 +741,11 @@ const MASK_INPUT: Record<
     spellCheck: false,
     autoComplete: "username",
   },
+  integer: {
+    inputMode: "numeric",
+    pattern: "[0-9]*",
+    autoComplete: "off",
+  },
 };
 
 /**
@@ -761,7 +769,19 @@ export function MaskedInput({
   const apply = MASKS[mask];
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(() => apply(defaultValue ?? ""));
-  useFormReset(ref, () => setValue(apply(defaultValue ?? "")));
+  useFormReset(ref, () => {
+    const v = apply(defaultValue ?? "");
+    setValue(v);
+    // Se o estado já era esse, o React não redesenha: corrige o campo direto.
+    if (ref.current) ref.current.value = v;
+  });
+  // Depois de salvar, o servidor manda o valor novo: o campo passa a mostrar ele
+  // (senão o reset do formulário deixava o valor antigo na tela).
+  const [seen, setSeen] = useState(defaultValue);
+  if (seen !== defaultValue) {
+    setSeen(defaultValue);
+    setValue(apply(defaultValue ?? ""));
+  }
 
   const cpfDigits = mask === "cpf" ? value.replace(/\D/g, "") : "";
   const cpfBad = cpfDigits.length === 11 && !isValidCpf(cpfDigits);

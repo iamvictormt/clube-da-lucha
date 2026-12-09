@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
+import { storeLogout } from "@/app/actions/store";
 import { Mask } from "@/components/brand";
+import { LogoutButton } from "@/components/confirm-dialog";
 import { getStoreUser, STORE_ROLE_LABEL } from "@/lib/store";
 import { StoreTabs } from "./tabs";
 
@@ -39,13 +40,11 @@ async function StoreHeader() {
             {me.name} · {STORE_ROLE_LABEL[me.role]}
           </p>
         </div>
-        <Link
-          href="/loja/sair"
-          prefetch={false}
+        <LogoutButton
+          action={storeLogout}
+          description="Para lançar pontos de novo, você vai precisar entrar com usuário e senha."
           className="btn btn-sm shrink-0 bg-leaf text-cream hover:bg-leaf/80"
-        >
-          Sair
-        </Link>
+        />
       </div>
       <StoreTabs manager={me.role === "MANAGER"} />
     </header>

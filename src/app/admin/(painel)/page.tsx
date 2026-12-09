@@ -48,7 +48,7 @@ async function Summary({ searchParams }: { searchParams: PageProps<"/admin">["se
 
   return (
     <>
-      <PageHeader eyebrow="Resumo" title={`Olá, ${firstName}!`} description="Como está o clube agora." />
+      <PageHeader eyebrow="Dia a dia" title={`Olá, ${firstName}!`} description="Como está o clube agora." />
 
       {sp["sem-permissao"] && <p className="card mb-4 p-4 font-bold text-wine">Seu papel não tem acesso àquela página.</p>}
       {moderator && requested > 0 && (

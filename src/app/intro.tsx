@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ItemIcon, Mask } from "@/components/brand";
 
 type Props = {
@@ -118,39 +119,51 @@ export function Intro({ collections, achievements }: Props) {
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   const reduced = useReducedMotion();
+  const router = useRouter();
   const last = index === count - 1;
   const theme = THEME[last ? "cream" : slides[index].theme];
 
-  const current = useCallback(() => {
+  // Slide atual guardado também num ref, para os cliques seguidos não dependerem da rolagem.
+  const indexRef = useRef(0);
+  const animating = useRef(false);
+  const show = useCallback((i: number) => {
+    indexRef.current = i;
+    // Baixa prioridade: o React redesenha barras/cores sem segurar os quadros da rolagem.
+    startTransition(() => setIndex(i));
+  }, []);
+
+  const endScroll = useCallback(() => {
     const el = scroller.current;
-    return el ? Math.round(el.scrollLeft / el.clientWidth) : 0;
+    clearTimeout(anim.current);
+    animating.current = false;
+    if (el) el.style.scrollSnapType = "";
   }, []);
 
   const go = useCallback(
     (i: number) => {
       const el = scroller.current;
       if (!el) return;
-      const target = Math.max(0, Math.min(count - 1, i)) * el.clientWidth;
-      cancelAnimationFrame(anim.current);
+      const to = Math.max(0, Math.min(count - 1, i));
+      // O slide muda na hora (barras, cores e botões). Antes dependia só dos eventos de rolagem,
+      // que às vezes se perdem: aí a tela ia para um slide e as barras/botões ficavam em outro.
+      show(to);
+      const target = to * el.clientWidth;
+      clearTimeout(anim.current);
       if (reduced) {
         el.scrollLeft = target;
         return;
       }
-      // Animação própria: o rolamento suave nativo é cancelado pelo encaixe (scroll-snap) em alguns navegadores.
-      const from = el.scrollLeft;
-      const start = performance.now();
+      // Rolagem suave nativa: o navegador anima fora da thread principal, sem travar.
+      // O encaixe (scroll-snap) sai durante a rolagem, senão alguns navegadores a cancelam;
+      // volta no fim (evento scrollend, ou um tempo limite nos navegadores sem ele).
+      animating.current = true;
       el.style.scrollSnapType = "none";
-      const tick = (now: number) => {
-        const t = Math.min(1, (now - start) / 420);
-        el.scrollLeft = from + (target - from) * (1 - Math.pow(1 - t, 3));
-        if (t < 1) anim.current = requestAnimationFrame(tick);
-        else el.style.scrollSnapType = "";
-      };
-      anim.current = requestAnimationFrame(tick);
+      el.scrollTo({ left: target, behavior: "smooth" });
+      anim.current = window.setTimeout(endScroll, 900);
     },
-    [count, reduced],
+    [count, reduced, show, endScroll],
   );
-  const step = useCallback((delta: number) => go(current() + delta), [go, current]);
+  const step = useCallback((delta: number) => go(indexRef.current + delta), [go]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -161,11 +174,19 @@ export function Intro({ collections, achievements }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [step]);
 
+  // Com cacheComponents, sair da página só a esconde (<Activity>) e o estado ficaria guardado.
+  // Ao voltar (os efeitos rodam de novo), a intro recomeça do primeiro slide.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    endScroll();
+    el.scrollLeft = 0;
+    show(0);
+    setHeld(false);
+    return endScroll;
+  }, [show, endScroll]);
+
   // Mantém o slide atual quando a tela gira (celular/tablet) ou a janela muda de tamanho.
-  const indexRef = useRef(0);
-  useEffect(() => {
-    indexRef.current = index;
-  }, [index]);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -190,10 +211,11 @@ export function Intro({ collections, achievements }: Props) {
                 <span
                   key={i === index ? `on-${index}` : `off-${i}`}
                   className={`block h-full origin-left rounded-full bg-current ${
-                    i < index || (i === index && (reduced || last)) ? "" : i === index ? "intro-fill" : "scale-x-0"
+                    i < index || (i === index && reduced) ? "" : i === index ? "intro-fill" : "scale-x-0"
                   }`}
-                  style={i === index && !reduced && !last ? { animationDuration: `${SLIDE_MS}ms`, animationPlayState: held ? "paused" : "running" } : undefined}
-                  onAnimationEnd={() => step(1)}
+                  style={i === index && !reduced ? { animationDuration: `${SLIDE_MS}ms`, animationPlayState: held ? "paused" : "running" } : undefined}
+                  // No último slide, a barra cheia leva para o login (como clicar em "Entrar no clube").
+                  onAnimationEnd={() => (last ? router.push("/entrar") : step(1))}
                 />
               </span>
             </button>
@@ -216,9 +238,14 @@ export function Intro({ collections, achievements }: Props) {
       <div
         ref={scroller}
         onScroll={(e) => {
+          // Durante a animação dos botões o slide já foi definido; aqui só entra o arrastar com o dedo.
+          if (animating.current) return;
           const el = e.currentTarget;
           const i = Math.round(el.scrollLeft / el.clientWidth);
-          if (i !== index) setIndex(i);
+          if (i !== indexRef.current) show(i);
+        }}
+        onScrollEnd={() => {
+          if (animating.current) endScroll();
         }}
         onPointerDown={() => setHeld(true)}
         onPointerUp={() => setHeld(false)}
@@ -319,7 +346,10 @@ function ScanArt() {
           {["left-0 top-0 border-l-4 border-t-4 rounded-tl-xl", "right-0 top-0 border-r-4 border-t-4 rounded-tr-xl", "left-0 bottom-0 border-l-4 border-b-4 rounded-bl-xl", "right-0 bottom-0 border-r-4 border-b-4 rounded-br-xl"].map((c) => (
             <span key={c} className={`absolute -m-3 size-7 border-wine ${c}`} />
           ))}
-          <span className="intro-scan absolute inset-x-0 top-0 h-1 rounded-full bg-wine shadow-[0_0_14px_3px_rgb(158_59_59/0.45)]" />
+          {/* A camada tem a altura do QR: translateY(100%) leva a linha de cima até embaixo. */}
+          <span className="intro-scan pointer-events-none absolute inset-0" aria-hidden="true">
+            <span className="block h-1 rounded-full bg-wine shadow-[0_0_14px_3px_rgb(158_59_59/0.45)]" />
+          </span>
         </div>
       </div>
     </div>

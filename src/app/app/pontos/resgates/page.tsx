@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { RedemptionTag } from "@/components/points-ui";
+import { RewardPhoto } from "@/components/brand";
+import { uploadUrl } from "@/lib/uploads";
 import { requireCustomer } from "@/lib/dal";
 import { db } from "@/lib/db";
 import { formatDateTime, formatPoints } from "@/lib/format";
@@ -31,9 +33,7 @@ async function List() {
       {items.map((r) => (
         <li key={r.id}>
           <Link href={`/app/pontos/resgates/${r.id}`} className={`card flex items-center gap-4 p-4 ${r.status === "PENDING" ? "" : "opacity-75"}`}>
-            <span className="text-3xl" aria-hidden="true">
-              {r.reward.emoji}
-            </span>
+            <RewardPhoto src={uploadUrl(r.reward.image)} name={r.reward.name} size={52} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{r.reward.name}</span>
               <span className="block text-sm text-muted">

@@ -1,78 +1,106 @@
 import { Suspense } from "react";
-import { createAdminUser, toggleAdminUser } from "@/app/actions/admin";
-import { AdminForm, L } from "@/components/admin-form";
-import { Chip, Initials, PageHeader, Panel, Row } from "@/components/admin-ui";
+import { createAdminUser, deleteAdminUser, toggleAdminUser, updateAdminUser } from "@/app/actions/admin";
+import { CreateArea, CrudForm, RecordList, RecordRow } from "@/components/admin-crud";
+import { L } from "@/components/admin-form";
+import { Chip, Initials, PageHeader } from "@/components/admin-ui";
+import { Select } from "@/components/controls";
+import { DeleteButton } from "@/components/delete-button";
 import { requireAdmin, ROLE_LABEL } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { Select } from "@/components/controls";
 
 const ROLE_TONE = { ADMIN: "forest", MODERATOR: "mustard" } as const;
+const ROLES = [
+  { value: "MODERATOR", label: "Moderador" },
+  { value: "ADMIN", label: "Administrador" },
+];
 
 export default function TeamPage() {
   return (
     <>
-      <PageHeader eyebrow="Gestão" title="Equipe do painel" description="Quem entra neste painel. Administrador: tudo. Moderador: recompensas e membros. O pessoal do balcão é cadastrado em Lojas." />
-      <Suspense fallback={<div className="card h-64 animate-pulse" />}>
+      <PageHeader
+        eyebrow="Gestão"
+        title="Equipe do painel"
+        description="Quem entra neste painel. Administrador: tudo. Moderador: recompensas e membros. O pessoal do balcão é cadastrado em Lojas."
+      />
+      <Suspense fallback={<div className="card h-72 animate-pulse" />}>
         <Team />
       </Suspense>
     </>
   );
 }
 
+function PersonFields({ u }: { u?: { id: string; name: string; email: string; role: string } }) {
+  return (
+    <>
+      {u && <input type="hidden" name="id" value={u.id} />}
+      <L label="Nome">
+        <input name="name" defaultValue={u?.name} className="field" required />
+      </L>
+      <L label="E-mail">
+        <input name="email" type="email" defaultValue={u?.email} className="field" required />
+      </L>
+      <L label="Papel">
+        <Select name="role" defaultValue={u?.role ?? "MODERATOR"} options={ROLES} />
+      </L>
+      <L label={u ? "Nova senha" : "Senha inicial"} hint={u ? "Deixe vazio para manter. Mínimo de 10 caracteres." : "Mínimo de 10 caracteres. Passe pessoalmente."}>
+        <input name="password" type="password" className="field" autoComplete="new-password" required={!u} />
+      </L>
+    </>
+  );
+}
+
 async function Team() {
   const me = await requireAdmin();
-  const users = await db.adminUser.findMany({ orderBy: { createdAt: "asc" } });
+  const users = await db.adminUser.findMany({ orderBy: [{ active: "desc" }, { createdAt: "asc" }] });
   return (
-    <div className="grid gap-4 sm:gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-start">
-      <Panel title={`Pessoas · ${users.length}`}>
-        <ul>
-          {users.map((u) => (
-            <Row key={u.id} className={u.active ? "" : "opacity-55"}>
-              <Initials name={u.name} size={44} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold">
-                  {u.name} {u.id === me.id && <span className="font-normal text-muted">(você)</span>}
-                </span>
-                <span className="block truncate text-sm text-muted">{u.email}</span>
-              </span>
-              <span className="flex items-center gap-2">
-                <Chip tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Chip>
-                {!u.active && <Chip tone="wine">desativado</Chip>}
-                {u.id !== me.id && (
-                  <form action={toggleAdminUser}>
-                    <input type="hidden" name="id" value={u.id} />
-                    <button type="submit" className="btn btn-light btn-sm">
-                      {u.active ? "Desativar" : "Reativar"}
-                    </button>
-                  </form>
-                )}
-              </span>
-            </Row>
-          ))}
-        </ul>
-      </Panel>
-      <Panel title="Adicionar à equipe" dashed>
-        <AdminForm action={createAdminUser} submit="Adicionar" className="grid gap-3 sm:grid-cols-2">
-          <L label="Nome">
-            <input name="name" className="field" required />
-          </L>
-          <L label="E-mail">
-            <input name="email" type="email" className="field" required />
-          </L>
-          <L label="Papel">
-            <Select
-              name="role"
-              options={[
-                { value: "MODERATOR", label: "Moderador" },
-                { value: "ADMIN", label: "Administrador" },
-              ]}
-            />
-          </L>
-          <L label="Senha inicial" hint="Mínimo de 10 caracteres.">
-            <input name="password" type="password" className="field" autoComplete="new-password" required />
-          </L>
-        </AdminForm>
-      </Panel>
-    </div>
+    <>
+      <CreateArea count={`${users.length} ${users.length === 1 ? "pessoa" : "pessoas"}`} label="Adicionar pessoa">
+        <CrudForm action={createAdminUser} submit="Adicionar à equipe">
+          <PersonFields />
+        </CrudForm>
+      </CreateArea>
+
+      <RecordList isEmpty={users.length === 0} empty="Ninguém na equipe.">
+        {users.map((u) => {
+          const self = u.id === me.id;
+          return (
+            <RecordRow
+              key={u.id}
+              inactive={!u.active}
+              media={<Initials name={u.name} size={52} />}
+              title={self ? `${u.name} (você)` : u.name}
+              meta={u.email}
+              badges={
+                <>
+                  <Chip tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Chip>
+                  {!u.active && <Chip tone="wine">desativado</Chip>}
+                </>
+              }
+              editTitle={`Editar ${u.name}`}
+            >
+              <CrudForm
+                action={updateAdminUser}
+                submit="Salvar"
+                danger={
+                  !self && (
+                    <>
+                      <form action={toggleAdminUser}>
+                        <input type="hidden" name="id" value={u.id} />
+                        <button type="submit" className="btn btn-light btn-sm">
+                          {u.active ? "Desativar acesso" : "Reativar acesso"}
+                        </button>
+                      </form>
+                      <DeleteButton action={deleteAdminUser} id={u.id} what={u.name} />
+                    </>
+                  )
+                }
+              >
+                <PersonFields u={u} />
+              </CrudForm>
+            </RecordRow>
+          );
+        })}
+      </RecordList>
+    </>
   );
 }

@@ -98,10 +98,10 @@ async function main() {
   for (const s of stores) await db.store.upsert({ where: { id: s.id }, update: s, create: s });
 
   const rewards = [
-    { id: "r-refri", name: "Refrigerante lata", description: "Qualquer sabor da geladeira.", category: "Bebidas", pointsCost: 60, emoji: "🥤", sortOrder: 1 },
-    { id: "r-churros", name: "Churros", description: "Porção com 3 churros.", category: "Sobremesas", pointsCost: 90, emoji: "🍩", sortOrder: 2 },
-    { id: "r-nacho-p", name: "Nachos pequeno", description: "Nachos com cheddar e pico de gallo.", category: "Nachos", pointsCost: 180, emoji: "🧀", sortOrder: 3 },
-    { id: "r-burrito", name: "Burrito da casa", description: "Burrito completo, qualquer recheio.", category: "Burritos", pointsCost: 320, emoji: "🌯", sortOrder: 4 },
+    { id: "r-refri", name: "Refrigerante lata", description: "Qualquer sabor da geladeira.", category: "Bebidas", pointsCost: 60, sortOrder: 1 },
+    { id: "r-churros", name: "Churros", description: "Porção com 3 churros.", category: "Sobremesas", pointsCost: 90, sortOrder: 2 },
+    { id: "r-nacho-p", name: "Nachos pequeno", description: "Nachos com cheddar e pico de gallo.", category: "Nachos", pointsCost: 180, sortOrder: 3 },
+    { id: "r-burrito", name: "Burrito da casa", description: "Burrito completo, qualquer recheio.", category: "Burritos", pointsCost: 320, sortOrder: 4 },
   ];
   for (const r of rewards) await db.reward.upsert({ where: { id: r.id }, update: r, create: r });
 

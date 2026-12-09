@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { RewardPhoto } from "@/components/brand";
+import { uploadUrl } from "@/lib/uploads";
 import { requireCustomer } from "@/lib/dal";
 import { db } from "@/lib/db";
 import { formatPoints } from "@/lib/format";
-import { POINTS_PER_REAL, REDEMPTION_VALID_HOURS } from "@/lib/rules";
+import { getPointsPerReal } from "@/lib/club-settings";
+import { REDEMPTION_VALID_HOURS } from "@/lib/rules";
 import { RedeemButton } from "./redeem-button";
 
 export const metadata: Metadata = { title: "Pontos" };
@@ -19,9 +22,10 @@ export default function PointsPage() {
 
 async function Points() {
   const me = await requireCustomer("/app/pontos");
-  const [rewards, pending] = await Promise.all([
+  const [rewards, pending, perReal] = await Promise.all([
     db.reward.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { pointsCost: "asc" }] }),
     db.redemption.count({ where: { customerId: me.id, status: "PENDING" } }),
+    getPointsPerReal(),
   ]);
   return (
     <div className="space-y-5">
@@ -29,7 +33,7 @@ async function Points() {
         <p className="font-bold text-white/80">Seus pontos</p>
         <p className="text-5xl font-black">{formatPoints(me.points)}</p>
         <p className="mt-2 text-sm text-white/80">
-          Cada R$ 1 em compras vale {POINTS_PER_REAL} ponto. Na hora de pagar, informe seu CPF no caixa.
+          Cada R$ 1 em compras vale {perReal} {perReal === 1 ? "ponto" : "pontos"}. Na hora de pagar, informe seu CPF no caixa.
         </p>
       </section>
       <div className="grid grid-cols-2 gap-3">
@@ -48,9 +52,7 @@ async function Points() {
             const missing = r.pointsCost - me.points;
             return (
               <li key={r.id} className="card flex items-center gap-4 p-4">
-                <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-cream text-3xl" aria-hidden="true">
-                  {r.emoji}
-                </span>
+                <RewardPhoto src={uploadUrl(r.image)} name={r.name} size={64} />
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{r.name}</p>
                   <p className="text-sm text-muted">{r.description}</p>

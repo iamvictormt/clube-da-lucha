@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { formatMoney, formatPoints, hoursAgo } from "@/lib/format";
 import { requireStoreUser } from "@/lib/store";
 import { canCancel, holderName } from "@/lib/store-ops";
-import { UndoButton } from "./undo";
+import { undoAction } from "@/app/actions/store";
+import { UndoButton } from "@/components/undo-button";
 
 export default function HistoryPage() {
   return (
@@ -124,7 +125,7 @@ async function History() {
                     +{formatPoints(t.points)}
                   </span>
                 )}
-                {canCancel(t, who) && <UndoButton txId={t.id} />}
+                {canCancel(t, who) && <UndoButton action={undoAction} txId={t.id} who={holderName(t)} points={t.points} />}
               </li>
             ))}
           </ul>

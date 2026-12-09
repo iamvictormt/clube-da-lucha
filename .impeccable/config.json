@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/app/intro.tsx"
+        ],
+        "createdAt": "2026-12-09T02:35:00.132Z",
+        "reason": "Claude triage: L344 are the four corner brackets of the QR scanner viewfinder in ScanArt, not a side-accent card"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/app/intro.tsx"
+        ],
+        "createdAt": "2026-12-09T02:35:00.667Z",
+        "reason": "Claude triage: L344 QR scanner viewfinder corner brackets (two-sided border + matching rounded corner by design)"
+      }
+    ]
+  }
+}

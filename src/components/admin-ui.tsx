@@ -3,11 +3,41 @@ import type { ReactNode } from "react";
 
 /** Peças visuais do painel da equipe: mesmo visual do app do cliente (creme, cartões suaves, vinho e mostarda). */
 
-export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: ReactNode; title: ReactNode; description?: ReactNode; action?: ReactNode }) {
+export function PageHeader({
+  eyebrow,
+  back,
+  title,
+  description,
+  action,
+}: {
+  /** Grupo do menu: "Dia a dia", "Catálogo" ou "Gestão". */
+  eyebrow?: ReactNode;
+  /** Página de detalhe: a lista de onde veio, ao lado do grupo (Catálogo › Coleções). */
+  back?: { href: string; label: string };
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <p className="eyebrow text-sm uppercase tracking-[0.12em]">{eyebrow}</p>}
+        {(eyebrow || back) && (
+          <p className="eyebrow flex flex-wrap items-center gap-x-1.5 text-sm uppercase tracking-[0.12em]">
+            {eyebrow}
+            {back && (
+              <>
+                {eyebrow && (
+                  <svg viewBox="0 0 20 20" className="size-3.5 opacity-60" aria-hidden="true">
+                    <path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+                <Link href={back.href} className="underline decoration-2 underline-offset-4 hover:text-wine-dark">
+                  {back.label}
+                </Link>
+              </>
+            )}
+          </p>
+        )}
         <h1 className="text-[1.75rem] font-black leading-tight tracking-tight sm:text-4xl">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-[0.95rem] text-muted">{description}</p>}
       </div>

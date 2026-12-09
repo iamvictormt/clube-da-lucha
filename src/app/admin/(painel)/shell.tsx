@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Mask } from "@/components/brand";
+import { LogoutButton } from "@/components/confirm-dialog";
 import { NAV_GROUPS, type NavIcon } from "@/lib/admin-nav";
 
 type Item = { href: string; label: string; icon: NavIcon; group: (typeof NAV_GROUPS)[number] };
@@ -155,11 +156,11 @@ function Panel({ items, badges, user, logout, pathname, onClose }: Props & { pat
             <span className="block truncate font-bold">{user.name}</span>
             {user.role !== user.name && <span className="block text-sm text-cream/60">{user.role}</span>}
           </span>
-          <form action={logout}>
-            <button type="submit" className="rounded-xl px-3 py-2 text-sm font-bold text-cream/80 hover:bg-white/10 hover:text-cream">
-              Sair
-            </button>
-          </form>
+          <LogoutButton
+            action={logout}
+            description="Para voltar ao painel, você vai precisar entrar de novo com e-mail e senha."
+            className="rounded-xl px-3 py-2 text-sm font-bold text-cream/80 hover:bg-white/10 hover:text-cream"
+          />
         </div>
       </div>
     </div>
@@ -177,6 +178,7 @@ const PATHS: Record<NavIcon, string> = {
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   team: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-4 4-6.5 8-6.5s7.2 2.5 8 6.5",
   log: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7",
+  coins: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM12 9.5v5",
 };
 
 function Icon({ name, className }: { name: NavIcon; className?: string }) {
