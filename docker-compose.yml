@@ -1,0 +1,25 @@
+# Banco de dados para desenvolvimento. Em produção o banco é o Supabase.
+#   docker compose up -d     sobe o Postgres
+#   docker compose down      desliga (os dados ficam no volume)
+#   docker compose down -v   desliga e APAGA os dados
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: clube-da-lucha-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lucha
+      POSTGRES_PASSWORD: lucha
+      POSTGRES_DB: clube_da_lucha
+    ports:
+      - "5433:5432" # 5433 no seu computador, para não brigar com outro Postgres na 5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lucha -d clube_da_lucha"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

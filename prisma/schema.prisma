@@ -1,0 +1,329 @@
+// Clube da Lucha — comunidade e fidelidade da Nachoman.
+// Duas frentes: a COLEÇÃO (peças com QR → insígnias → conquistas → recompensas, ranking)
+// e os PONTOS por compra (lançados no caixa, trocados por prêmios).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Membros ─────────────────────────
+
+model Customer {
+  id                 String    @id @default(cuid())
+  memberCode         String    @unique // carteirinha para o caixa (ex.: LCH-7X3K9)
+  nickname           String // aparece no ranking
+  nicknameKey        String    @unique // apelido em minúsculas, para não repetir
+  fullName           String? // opcional, nunca aparece em público
+  email              String    @unique
+  cpf                String    @unique // só dígitos
+  phone              String
+  birthDate          DateTime
+  guardianName       String? // obrigatório para menor de 18
+  guardianConsentAt  DateTime?
+  termsAcceptedAt    DateTime
+  marketingConsent   Boolean   @default(false)
+  marketingConsentAt DateTime?
+  googleId           String?   @unique
+  photoPath          String?
+  showInRanking      Boolean   @default(true)
+  points             Int       @default(0)
+  createdAt          DateTime  @default(now())
+
+  registrations ItemRegistration[]
+  claims        RewardClaim[]
+  transactions  PointTransaction[]
+  redemptions   Redemption[]
+}
+
+// Pré-cadastro feito no balcão: só CPF e nome, guardando os pontos das compras.
+// Quando a pessoa termina o cadastro no app com o mesmo CPF, os pontos e o histórico
+// passam para a conta dela e este registro é apagado.
+model PreMember {
+  id          String   @id @default(cuid())
+  cpf         String   @unique // só dígitos
+  name        String
+  points      Int      @default(0)
+  storeId     String? // loja onde foi criado
+  createdById String? // vendedor que criou
+  createdAt   DateTime @default(now())
+
+  transactions PointTransaction[]
+}
+
+// Link de entrada enviado por e-mail (guardamos só o hash do token).
+model LoginToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  next      String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}
+
+// ───────────────────────── Coleção ─────────────────────────
+
+model Collection {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String   @default("")
+  image       String? // ícone da coleção (upload em colecoes/)
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  items        Item[]
+  achievements AchievementCollection[]
+}
+
+// Uma peça da coleção. O QR é o mesmo em todas as unidades impressas dela.
+model Item {
+  id           String     @id @default(cuid())
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id])
+  name         String
+  code         String     @unique // vai no QR: /p/<code>
+  badgeImage   String? // ícone da peça (imagem enviada pelo admin; PNG com fundo transparente fica melhor)
+  sortOrder    Int        @default(0)
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+
+  registrations ItemRegistration[]
+}
+
+// Uma pessoa registrou uma peça = ganhou a insígnia dela.
+// A regra central fica no banco: uma vez por conta e por peça.
+model ItemRegistration {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  itemId     String
+  item       Item     @relation(fields: [itemId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, itemId])
+  @@index([createdAt])
+}
+
+// Conquista = completar um conjunto de coleções. Libera uma recompensa virtual.
+model Achievement {
+  id               String   @id @default(cuid())
+  name             String
+  description      String
+  badgeEmoji       String   @default("🏆")
+  sortOrder        Int      @default(0)
+  requiresApproval Boolean  @default(true)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  collections AchievementCollection[]
+  claims      RewardClaim[]
+}
+
+model AchievementCollection {
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  collectionId  String
+  collection    Collection  @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@id([achievementId, collectionId])
+}
+
+enum ClaimStatus {
+  AVAILABLE // conquista completa, cliente ainda não pediu
+  REQUESTED // cliente pediu, aguarda moderador
+  APPROVED // moderador aprovou
+  DELIVERED // insígnia especial entregue
+  CANCELED
+}
+
+// "Bloqueada" não é guardada: é a ausência de claim.
+model RewardClaim {
+  id            String      @id @default(cuid())
+  customerId    String
+  customer      Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  status        ClaimStatus @default(AVAILABLE)
+  availableAt   DateTime    @default(now())
+  requestedAt   DateTime?
+  approvedAt    DateTime?
+  approvedById  String?
+  approvedBy    AdminUser?  @relation(fields: [approvedById], references: [id])
+  deliveredAt   DateTime?
+  canceledAt    DateTime?
+  cancelReason  String?
+
+  @@unique([customerId, achievementId]) // disponível uma única vez por conta
+  @@index([status])
+}
+
+model Season {
+  id        String   @id @default(cuid())
+  name      String
+  startsAt  DateTime
+  endsAt    DateTime
+  createdAt DateTime @default(now())
+}
+
+// ───────────────────────── Equipe ─────────────────────────
+
+enum AdminRole {
+  ADMIN // tudo
+  MODERATOR // resgates e membros
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         AdminRole
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+
+  approvedClaims RewardClaim[]
+  logs           AuditLog[]
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  adminId     String?
+  admin       AdminUser? @relation(fields: [adminId], references: [id])
+  storeUserId String?
+  storeUser   StoreUser? @relation(fields: [storeUserId], references: [id])
+  action      String
+  targetType  String
+  targetId    String
+  details     String     @default("")
+  createdAt   DateTime   @default(now())
+
+  @@index([createdAt])
+}
+
+// ───────────────────────── Pontos por compra ─────────────────────────
+
+model Store {
+  id        String   @id @default(cuid())
+  name      String
+  city      String
+  address   String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  transactions PointTransaction[]
+  redemptions  Redemption[]
+  users        StoreUser[]
+}
+
+// ───────────────────────── Portal da loja (/loja) ─────────────────────────
+
+enum StoreRole {
+  MANAGER // gerente: cadastra vendedores e estorna qualquer lançamento da loja
+  SELLER // vendedor: lança compras e valida prêmios
+}
+
+// Conta de quem trabalha na loja. Entra por usuário + senha, sempre presa a uma loja.
+model StoreUser {
+  id           String    @id @default(cuid())
+  storeId      String
+  store        Store     @relation(fields: [storeId], references: [id])
+  name         String
+  username     String    @unique // minúsculo, ex.: joao.centro
+  passwordHash String
+  role         StoreRole
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+
+  transactions     PointTransaction[] @relation("SoldBy")
+  canceledTx       PointTransaction[] @relation("CanceledBy")
+  validatedRewards Redemption[]
+  logs             AuditLog[]
+}
+
+enum TransactionType {
+  EARN
+  REDEEM
+  REFUND
+  BONUS
+  ADJUST
+}
+
+model PointTransaction {
+  id              String          @id @default(cuid())
+  customerId      String? // vazio enquanto a compra é de um pré-cadastro
+  customer        Customer?       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  preMemberId     String?
+  preMember       PreMember?      @relation(fields: [preMemberId], references: [id], onDelete: Cascade)
+  storeId         String?
+  store           Store?          @relation(fields: [storeId], references: [id])
+  type            TransactionType
+  points          Int
+  amountCents     Int?
+  description     String
+  createdById     String? // conta do admin que lançou (lançamentos antigos)
+  storeUserId     String? // vendedor que lançou
+  storeUser       StoreUser?      @relation("SoldBy", fields: [storeUserId], references: [id])
+  canceledAt      DateTime? // estorno: os pontos voltam
+  canceledById    String?
+  canceledBy      StoreUser?      @relation("CanceledBy", fields: [canceledById], references: [id])
+  canceledByAdmin String? // id do admin, quando o estorno foi pelo painel
+  createdAt       DateTime        @default(now())
+
+  redemptionId String?
+  redemption   Redemption? @relation(fields: [redemptionId], references: [id])
+
+  @@index([customerId, createdAt])
+  @@index([storeId, createdAt])
+}
+
+model Reward {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  category    String
+  pointsCost  Int
+  emoji       String   @default("🌮")
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  redemptions Redemption[]
+}
+
+enum RedemptionStatus {
+  PENDING
+  USED
+  CANCELED
+  EXPIRED
+}
+
+model Redemption {
+  id            String           @id @default(cuid())
+  code          String           @unique
+  customerId    String
+  customer      Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  rewardId      String
+  reward        Reward           @relation(fields: [rewardId], references: [id])
+  pointsSpent   Int
+  status        RedemptionStatus @default(PENDING)
+  expiresAt     DateTime
+  usedAt        DateTime?
+  storeId       String?
+  store         Store?           @relation(fields: [storeId], references: [id])
+  validatedById String?
+  validatedBy   StoreUser?       @relation(fields: [validatedById], references: [id])
+  createdAt     DateTime         @default(now())
+
+  transactions PointTransaction[]
+
+  @@index([customerId, createdAt])
+}
