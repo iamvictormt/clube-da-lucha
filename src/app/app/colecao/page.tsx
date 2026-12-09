@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requestReward } from "@/app/actions/collection";
-import { Badge, Progress, ItemIcon } from "@/components/brand";
+import { Progress, ItemIcon } from "@/components/brand";
 import { ClaimStatusTag } from "@/components/claim-status";
 import { requireCustomer } from "@/lib/dal";
 import { getAchievements, getCollectionProgress } from "@/lib/collection";
@@ -34,7 +34,7 @@ async function Collection() {
             const status = a.claim?.status ?? "LOCKED";
             return (
               <li key={a.id} className="flex gap-4">
-                <Badge emoji={a.badgeEmoji} owned={status === "DELIVERED"} tone={1} size={52} label={a.name} />
+                <ItemIcon src={uploadUrl(a.badgeImage)} name={a.name} owned={status === "DELIVERED"} size={52} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-bold">{a.name}</p>

@@ -2,11 +2,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { approveClaim } from "@/app/actions/admin";
 import { Empty, PageHeader, Panel, Row } from "@/components/admin-ui";
+import { ItemIcon } from "@/components/brand";
 import { ClaimStatusTag } from "@/components/claim-status";
 import { requireAdmin } from "@/lib/admin";
 import { getAchievements } from "@/lib/collection";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
+import { uploadUrl } from "@/lib/uploads";
 import { CancelClaim } from "./cancel-claim";
 
 export default function ClaimsPage() {
@@ -53,9 +55,7 @@ async function Claims() {
             {requested.map((c, i) => (
               <li key={c.id} className="rounded-2xl bg-cream/70 p-4">
                 <div className="flex items-start gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-mustard text-2xl" aria-hidden="true">
-                    {c.achievement.badgeEmoji}
-                  </span>
+                  <ItemIcon src={uploadUrl(c.achievement.badgeImage)} name={c.achievement.name} size={48} />
                   <div className="min-w-0 flex-1">
                     <p className="font-black leading-tight">{c.achievement.name}</p>
                     <p className="text-sm">
@@ -91,9 +91,7 @@ async function Claims() {
           <ul>
             {history.map((c) => (
               <Row key={c.id}>
-                <span className="text-2xl" aria-hidden="true">
-                  {c.achievement.badgeEmoji}
-                </span>
+                <ItemIcon src={uploadUrl(c.achievement.badgeImage)} name={c.achievement.name} size={32} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold">
                     {c.customer.nickname} <span className="font-normal text-muted">· {c.achievement.name}</span>

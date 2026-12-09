@@ -31,45 +31,6 @@ export function Avatar({ src, size = 56, ring = true }: { src?: string | null; s
   );
 }
 
-const TONES = ["bg-wine text-white", "bg-mustard text-forest", "bg-leaf text-white"];
-
-/** Insígnia redonda. Sem conquista: cinza e apagada. */
-export function Badge({
-  emoji,
-  image,
-  owned = true,
-  tone = 0,
-  size = 56,
-  label,
-}: {
-  emoji: string;
-  image?: string | null;
-  owned?: boolean;
-  tone?: number;
-  size?: number;
-  label?: string;
-}) {
-  return (
-    <span
-      role="img"
-      aria-label={label ? `${label}${owned ? "" : " (falta)"}` : undefined}
-      className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-full ${
-        owned ? `${TONES[tone % TONES.length]} shadow-[var(--shadow-soft)]` : "border-2 border-dashed border-line bg-cream grayscale"
-      }`}
-      style={{ width: size, height: size, fontSize: size * 0.46 }}
-    >
-      {image && owned ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" className="size-full object-cover" />
-      ) : (
-        <span className={owned ? "" : "opacity-30"} aria-hidden="true">
-          {emoji}
-        </span>
-      )}
-    </span>
-  );
-}
-
 export function Progress({ value, total, label }: { value: number; total: number; label: string }) {
   const pct = total ? Math.round((value / total) * 100) : 0;
   return (

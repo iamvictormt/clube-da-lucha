@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { AuthShell } from "@/components/auth-shell";
 import { safeNext } from "@/lib/safe-next";
+import { emailLoginEnabled, googleLoginEnabled } from "@/lib/login-methods";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar no clube" };
@@ -23,7 +24,7 @@ export default function LoginPage({ searchParams }: PageProps<"/entrar">) {
       text="Escaneie o QR das peças, complete coleções e suba no ranking."
       chips={["Coleções", "Insígnias", "Ranking", "Recompensas"]}
       heading="Entrar no clube"
-      intro={<>Sem senha: {process.env.GOOGLE_CLIENT_ID ? "use o Google ou " : ""}receba um link no seu e-mail. Primeira vez? A gente cria sua conta.</>}
+      intro={<>Sem senha: {introMethods()}. Primeira vez? A gente cria sua conta.</>}
       footer={
         <>
           Ao entrar, você aceita o{" "}
@@ -45,7 +46,8 @@ async function LoginBox({ searchParams }: { searchParams: PageProps<"/entrar">["
   const sp = await searchParams;
   const next = safeNext(sp.next);
   const error = typeof sp.erro === "string" ? ERRORS[sp.erro] : undefined;
-  const google = !!process.env.GOOGLE_CLIENT_ID;
+  const google = googleLoginEnabled();
+  const email = emailLoginEnabled();
   return (
     <div className="card p-6">
       {error && (
@@ -54,18 +56,29 @@ async function LoginBox({ searchParams }: { searchParams: PageProps<"/entrar">["
         </p>
       )}
       {google && (
-        <>
-          <a href={`/auth/google?next=${encodeURIComponent(next)}`} className="btn btn-light w-full">
-            <GoogleIcon /> Continuar com Google
-          </a>
-          <div className="my-5 flex items-center gap-3 text-sm text-muted">
-            <span className="h-px flex-1 bg-line" /> ou <span className="h-px flex-1 bg-line" />
-          </div>
-        </>
+        <a href={`/auth/google?next=${encodeURIComponent(next)}`} className="btn btn-light w-full">
+          <GoogleIcon /> Continuar com Google
+        </a>
       )}
-      <LoginForm next={next} />
+      {google && email && (
+        <div className="my-5 flex items-center gap-3 text-sm text-muted">
+          <span className="h-px flex-1 bg-line" /> ou <span className="h-px flex-1 bg-line" />
+        </div>
+      )}
+      {email && <LoginForm next={next} />}
+      {!google && !email && (
+        <p className="text-center text-sm text-muted">O login está em manutenção. Volte daqui a pouco.</p>
+      )}
     </div>
   );
+}
+
+function introMethods() {
+  const google = googleLoginEnabled();
+  const email = emailLoginEnabled();
+  if (google && email) return "use o Google ou receba um link no seu e-mail";
+  if (google) return "entre com sua conta Google";
+  return "receba um link no seu e-mail";
 }
 
 function GoogleIcon() {

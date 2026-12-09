@@ -38,6 +38,7 @@ async function Pieces() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {collections.length > 0 && (
       <Panel title="Nova peça" subtitle="O QR é gerado na hora e não muda depois.">
         <AdminForm action={createItem} submit="Criar peça e gerar QR" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.3fr_1.6fr] lg:items-start [&>button]:sm:col-span-full [&>button]:sm:justify-self-end">
           <L label="Coleção">
@@ -51,6 +52,7 @@ async function Pieces() {
           </L>
         </AdminForm>
       </Panel>
+      )}
 
       {collections.map((c) => {
         const active = c.items.filter((i) => i.active).length;
@@ -130,7 +132,12 @@ async function Pieces() {
         );
       })}
 
-      <Panel id="nova-colecao" title="Nova coleção" dashed>
+      <Panel
+        id="nova-colecao"
+        title={collections.length > 0 ? "Nova coleção" : "Comece criando uma coleção"}
+        subtitle={collections.length > 0 ? undefined : "Toda peça pertence a uma coleção. Depois de criar a primeira, o cadastro de peças aparece aqui."}
+        dashed
+      >
         <AdminForm action={createCollection} submit="Criar coleção" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.6fr_1.4fr] lg:items-start">
           <L label="Nome">
             <input name="name" className="field" required />

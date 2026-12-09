@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
 import { updatePrivacy } from "@/app/actions/profile";
-import { Avatar, Badge } from "@/components/brand";
+import { Avatar, ItemIcon } from "@/components/brand";
 import { requireCustomer } from "@/lib/dal";
 import { db } from "@/lib/db";
 import { formatPoints } from "@/lib/format";
@@ -46,7 +46,7 @@ async function Profile() {
           <ul className="mt-3 flex flex-wrap gap-3">
             {delivered.map((c) => (
               <li key={c.id} className="flex items-center gap-2">
-                <Badge emoji={c.achievement.badgeEmoji} tone={1} size={44} label={c.achievement.name} />
+                <ItemIcon src={uploadUrl(c.achievement.badgeImage)} name={c.achievement.name} size={44} />
                 <span className="text-sm font-bold">{c.achievement.name}</span>
               </li>
             ))}

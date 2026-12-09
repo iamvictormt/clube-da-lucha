@@ -123,12 +123,17 @@ export async function saveAchievement(_: AdminState, f: FormData): Promise<Admin
   const name = str(f, "name");
   if (name.length < 2) return { error: "Dê um nome à conquista." };
   if (collectionIds.length === 0) return { error: "Escolha ao menos uma coleção." };
+  const current = id ? await db.achievement.findUnique({ where: { id }, select: { badgeImage: true } }) : null;
+  if (id && !current) return { error: "Essa conquista não existe mais." };
+  const image = await saveImage(f.get("badgeImage") as File | null, "achievement");
+  if (image && !image.ok) return { error: image.error };
+  if (!id && !image) return { error: "Envie a imagem da conquista (o ícone que aparece no app)." };
   const data = {
     name,
     description: str(f, "description"),
-    badgeEmoji: str(f, "badgeEmoji") || "🏆",
     requiresApproval: f.get("requiresApproval") === "on",
     active: id ? f.get("active") === "on" : true,
+    ...(image?.ok ? { badgeImage: image.name } : {}),
   };
   const saved = await db.$transaction(async (tx) => {
     const a = id ? await tx.achievement.update({ where: { id }, data }) : await tx.achievement.create({ data });
@@ -136,6 +141,8 @@ export async function saveAchievement(_: AdminState, f: FormData): Promise<Admin
     await tx.achievementCollection.createMany({ data: collectionIds.map((collectionId) => ({ achievementId: a.id, collectionId })) });
     return a;
   });
+  // Imagem trocada: apaga a antiga só depois de salvar a nova.
+  if (image?.ok && current?.badgeImage) await removeUpload(current.badgeImage);
   if (!id) await audit(admin.id, "criou conquista", "achievement", saved.id, { name: data.name });
   revalidatePath("/admin/conquistas");
   return { ok: "Conquista salva." };

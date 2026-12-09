@@ -45,7 +45,7 @@ export async function getAchievements(customerId: string) {
       id: a.id,
       name: a.name,
       description: a.description,
-      badgeEmoji: a.badgeEmoji,
+      badgeImage: a.badgeImage,
       requiresApproval: a.requiresApproval,
       have,
       total: itemIds.length,

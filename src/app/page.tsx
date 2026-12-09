@@ -22,10 +22,10 @@ async function getIntroData() {
       orderBy: { sortOrder: "asc" },
       select: { id: true, name: true, image: true, _count: { select: { items: { where: { active: true } } } } },
     }),
-    db.achievement.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, badgeEmoji: true } }),
+    db.achievement.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, badgeImage: true } }),
   ]);
   return {
     collections: collections.map((c) => ({ id: c.id, name: c.name, image: uploadUrl(c.image), count: c._count.items })),
-    achievements,
+    achievements: achievements.map((a) => ({ id: a.id, name: a.name, description: a.description, image: uploadUrl(a.badgeImage) })),
   };
 }

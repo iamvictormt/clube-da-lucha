@@ -6,6 +6,7 @@ import * as z from "zod";
 import { db } from "@/lib/db";
 import { mails } from "@/lib/mail";
 import { createLoginToken } from "@/lib/login";
+import { emailLoginEnabled } from "@/lib/login-methods";
 import { rateLimit } from "@/lib/rate-limit";
 import { safeNext } from "@/lib/safe-next";
 import {
@@ -42,6 +43,9 @@ export async function requestLoginLink(
       .trim()
       .toLowerCase(),
   );
+  if (!emailLoginEnabled()) {
+    return { error: "Entrar por e-mail está desligado por enquanto. Use o Google." };
+  }
   if (!parsed.success) return { error: "Digite um e-mail válido." };
   const email = parsed.data;
   const next = safeNext(formData.get("next"));

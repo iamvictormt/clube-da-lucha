@@ -62,13 +62,12 @@ async function main() {
 
   // Conquistas (cada uma libera uma recompensa virtual)
   const achievements = [
-    { id: "conq-01", name: "Liga dos Luchadores", description: "Completou os 6 luchadores e as 6 máscaras.", badgeEmoji: "🎭", sortOrder: 1, collections: ["col-papertoys"] },
-    { id: "conq-02", name: "Álbum de Adesivos", description: "Completou os 20 adesivos.", badgeEmoji: "✨", sortOrder: 2, collections: ["col-adesivos"] },
+    { id: "conq-01", name: "Liga dos Luchadores", description: "Completou os 6 luchadores e as 6 máscaras.", sortOrder: 1, collections: ["col-papertoys"] },
+    { id: "conq-02", name: "Álbum de Adesivos", description: "Completou os 20 adesivos.", sortOrder: 2, collections: ["col-adesivos"] },
     {
       id: "conq-03",
       name: "Campeão do Ringue",
       description: "Coleção completa: luchadores, máscaras, adesivos e o ringue.",
-      badgeEmoji: "🏆",
       sortOrder: 3,
       collections: ["col-papertoys", "col-adesivos", "col-nachobox"],
     },

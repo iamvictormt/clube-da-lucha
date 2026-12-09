@@ -118,7 +118,7 @@ model Achievement {
   id               String   @id @default(cuid())
   name             String
   description      String
-  badgeEmoji       String   @default("🏆")
+  badgeImage       String? // ícone da conquista (upload em conquistas/; PNG com fundo transparente)
   sortOrder        Int      @default(0)
   requiresApproval Boolean  @default(true)
   active           Boolean  @default(true)

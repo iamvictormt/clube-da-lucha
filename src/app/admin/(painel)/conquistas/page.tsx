@@ -2,8 +2,11 @@ import { Suspense } from "react";
 import { saveAchievement } from "@/app/actions/admin";
 import { AdminForm, Check, L } from "@/components/admin-form";
 import { Chip, PageHeader, Panel } from "@/components/admin-ui";
+import { ItemIcon } from "@/components/brand";
+import { ImageInput } from "@/components/controls";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
+import { uploadUrl } from "@/lib/uploads";
 
 export default function AchievementsPage() {
   return (
@@ -26,7 +29,7 @@ async function List() {
     db.achievement.findMany({ orderBy: { sortOrder: "asc" }, include: { collections: true, _count: { select: { claims: true } } } }),
     db.collection.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
-  const blank = { id: "", name: "", description: "", badgeEmoji: "🏆", requiresApproval: true, active: true, collections: [] as { collectionId: string }[], _count: { claims: 0 } };
+  const blank = { id: "", name: "", description: "", badgeImage: null as string | null, requiresApproval: true, active: true, collections: [] as { collectionId: string }[], _count: { claims: 0 } };
 
   return (
     <div className="grid gap-4 sm:gap-6 xl:grid-cols-2">
@@ -37,7 +40,7 @@ async function List() {
           title={
             a.id ? (
               <span className="flex items-center gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-mustard text-xl">{a.badgeEmoji}</span>
+                <ItemIcon src={uploadUrl(a.badgeImage)} name={a.name} size={44} />
                 {a.name}
               </span>
             ) : (
@@ -55,15 +58,19 @@ async function List() {
         >
           <AdminForm action={saveAchievement} submit={a.id ? "Salvar" : "Criar conquista"} className="space-y-4">
             <input type="hidden" name="id" value={a.id} />
-            <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
+            <div className="grid gap-3 sm:grid-cols-2">
               <L label="Nome">
                 <input name="name" defaultValue={a.name} className="field" required />
               </L>
-              <L label="Emoji">
-                <input name="badgeEmoji" defaultValue={a.badgeEmoji} className="field text-center" />
-              </L>
-              <L label="Descrição" className="sm:col-span-2">
+              <L label="Descrição">
                 <input name="description" defaultValue={a.description} className="field" />
+              </L>
+              <L
+                label={a.badgeImage ? "Trocar imagem" : "Imagem da conquista"}
+                hint={a.badgeImage ? "Deixe vazio para manter a atual." : "O ícone que aparece no app. PNG com fundo transparente, até 2 MB."}
+                className="sm:col-span-2"
+              >
+                <ImageInput name="badgeImage" required={!a.id} currentUrl={uploadUrl(a.badgeImage)} />
               </L>
             </div>
             <fieldset>

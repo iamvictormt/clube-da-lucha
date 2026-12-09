@@ -6,7 +6,7 @@ import { ItemIcon, Mask } from "@/components/brand";
 
 type Props = {
   collections: { id: string; name: string; image: string | null; count: number }[];
-  achievements: { id: string; name: string; description: string; badgeEmoji: string }[];
+  achievements: { id: string; name: string; description: string; image: string | null }[];
 };
 
 type Theme = "wine" | "cream" | "mustard" | "forest";
@@ -81,7 +81,7 @@ export function Intro({ collections, achievements }: Props) {
         <ul className="grid w-full max-w-sm grid-cols-[minmax(0,1fr)] gap-2.5">
           {achievements.map((a) => (
             <li key={a.id} className="flex items-center gap-3 rounded-2xl bg-cream/10 p-2.5 pr-4 ring-1 ring-cream/15">
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-mustard text-xl">{a.badgeEmoji}</span>
+              <ItemIcon src={a.image} name={a.name} size={44} />
               <span className="min-w-0">
                 <span className="block font-bold text-cream">{a.name}</span>
                 <span className="block truncate text-sm text-cream/70">{a.description}</span>

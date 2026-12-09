@@ -19,6 +19,9 @@
 html {
   background: var(--color-cream);
   color: var(--color-forest);
+  /* Barra de rolagem sempre presente (no celular ela flutua e não ocupa espaço):
+     páginas curtas e longas ficam com a mesma largura, sem o conteúdo "pular". */
+  overflow-y: scroll;
 }
 
 body {

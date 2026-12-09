@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Avatar, Badge, ItemIcon, Progress } from "@/components/brand";
+import { Avatar, ItemIcon, Progress } from "@/components/brand";
 import { requireCustomer } from "@/lib/dal";
 import { db } from "@/lib/db";
 import { currentWeek, getCollectionProgress, getRanking } from "@/lib/collection";
@@ -90,7 +90,7 @@ async function Member({ params }: { params: PageProps<"/app/membro/[id]">["param
           <ul className="mt-3 grid grid-cols-3 gap-3">
             {member.claims.map((c) => (
               <li key={c.id} className="flex flex-col items-center text-center">
-                <Badge emoji={c.achievement.badgeEmoji} tone={1} size={56} label={c.achievement.name} />
+                <ItemIcon src={uploadUrl(c.achievement.badgeImage)} name={c.achievement.name} size={56} />
                 <span className="mt-1.5 text-xs font-bold leading-tight">{c.achievement.name}</span>
               </li>
             ))}

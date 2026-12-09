@@ -111,7 +111,7 @@ async function Member({ params }: { params: PageProps<"/admin/membros/[id]">["pa
           <ul className="space-y-2">
             {achievements.map((a) => (
               <li key={a.id} className="flex items-center gap-3 rounded-2xl bg-cream/60 p-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-xl">{a.badgeEmoji}</span>
+                <ItemIcon src={uploadUrl(a.badgeImage)} name={a.name} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold">{a.name}</span>
                   <span className="block text-xs text-muted">
