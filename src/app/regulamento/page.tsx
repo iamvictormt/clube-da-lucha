@@ -10,7 +10,7 @@ export default function RulesPage() {
       <Wordmark />
       <main className="card mt-6 space-y-4 p-6 leading-relaxed">
         <h1 className="text-3xl font-black">Regulamento e privacidade</h1>
-        <p className="rounded-xl bg-mustard/20 p-3 text-sm font-bold">Versão provisória do piloto — em revisão jurídica.</p>
+        <p className="rounded-xl bg-mustard/20 p-3 text-sm font-bold">Versão teste</p>
         <h2 className="text-xl font-bold">Como funciona</h2>
         <ul className="list-disc space-y-1 pl-5">
           <li>Cada peça da coleção (paper toys, máscaras, adesivos e ringue) tem um QR code.</li>

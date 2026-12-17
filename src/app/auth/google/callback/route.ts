@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { googleRedirectUri } from "@/lib/login-methods";
 import { COOKIES } from "@/lib/session";
 import { finishIdentity } from "@/lib/login";
 
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
       code: params.get("code")!,
       client_id: process.env.GOOGLE_CLIENT_ID!,
       client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-      redirect_uri: `${process.env.APP_URL}/auth/google/callback`,
+      redirect_uri: googleRedirectUri(request.url),
       grant_type: "authorization_code",
       code_verifier: saved.verifier,
     }),

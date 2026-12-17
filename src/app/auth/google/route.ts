@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { googleRedirectUri } from "@/lib/login-methods";
 import { createHash, randomBytes } from "node:crypto";
 import { COOKIES } from "@/lib/session";
 import { safeNext } from "@/lib/safe-next";
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: `${process.env.APP_URL}/auth/google/callback`,
+    redirect_uri: googleRedirectUri(request.url),
     response_type: "code",
     scope: "openid email profile",
     state,
