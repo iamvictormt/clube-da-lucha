@@ -29,6 +29,25 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* O Tailwind 4 deixa botões com a seta padrão: tudo que é clicável ganha a mãozinha. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  label:has(> input[type="checkbox"], > input[type="radio"]),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled)::file-selector-button {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}
+
 @layer components {
   .card {
     background: var(--color-card);
@@ -140,7 +159,9 @@ body {
   color: var(--color-forest);
   box-shadow: 0 24px 64px rgb(31 61 43 / 0.28);
 }
-.confirm-dialog::backdrop { background: rgb(31 61 43 / 0.5); }
+/* Fundo escurecido atrás do menu lateral e das janelas de confirmação. */
+.scrim,
+.confirm-dialog::backdrop { background: rgb(12 20 15 / 0.55); backdrop-filter: blur(2px); }
 .confirm-dialog[open] { animation: confirm-in 160ms ease-out; }
 @keyframes confirm-in {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
