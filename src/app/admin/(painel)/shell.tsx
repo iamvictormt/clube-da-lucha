@@ -179,6 +179,7 @@ const PATHS: Record<NavIcon, string> = {
   team: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-4 4-6.5 8-6.5s7.2 2.5 8 6.5",
   log: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7",
   coins: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM12 9.5v5",
+  help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.4M12 16.8v.1",
 };
 
 function Icon({ name, className }: { name: NavIcon; className?: string }) {
